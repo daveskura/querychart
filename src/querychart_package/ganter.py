@@ -1,49 +1,34 @@
 """
   Dave Skura
 	https://towardsdatascience.com/gantt-charts-with-pythons-matplotlib-395b7af72d72
-
-  
 """
-import sys
+import math
 import pandas as pd
-from pandas import DataFrame
-
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.patches import Patch
 from pandas import Timestamp
 from schemawizard_package.schemawizard import schemawiz
-def do_main():
-	sql = """
-		SELECT 'a Title' as Title	/*-- field[0] = Title */
-				, Task								  -- field[1] = Task Name
-				, Stream							  -- field[2] = Task Group
-				, Start_dt						  -- field[3] = Start Date
-				, End_dt							  -- field[4] = End Date
-				, Completionpct				  -- field[5] = Completion percent from 0.0 - 1.0
-		FROM sampledata.csv
-	"""
-	gantter().gantt_From_sqlcsv('sampledata.csv',sql)
+from querychart_package.queries import query_csv
 
-	#gantter().show_how_to() #
-	#gantter().gantt_From_csv('sampledata.csv','a title','Task','Stream','Start_dt','End_dt','Completionpct','%m/%d/%Y')
-	#gantter().gantt_demo()
+def do_main():
+	gantter().gantt_demo()
 
 class gantter():
 	def __init__(self,gantdatacsvfilename = ''): # data.csv
-		print(" chumbo ") #
 		self.schwiz = schemawiz()
 		self.tasknamefield = 'Task'
 		self.taskgroup = 'Department'
 		self.startfield = 'Start'
 		self.endfield = 'End'
 		self.completionfield = 'Completion'
-		self.datafile = gantdatacsvfilename	
+		self.date_fmt = '%m/%d/%Y'
+		self.datafile = gantdatacsvfilename
 		self.colorlist = ['#E64646','#E69646', '#34D05C', '#34D0C3', '#3475D0','#336600','#663300','#990000','#3300CC','#CC0000']
 		self.bars = []
 		self.barcolors = {}
 		self.df = ''
-		
+
 	def show_how_to(self):
 		notes = """
 data expected to look as follows:
@@ -63,12 +48,16 @@ gantter().gantt_From_csv('sampledata.csv','a title','Task','Stream','Start_dt','
 
 		"""
 		print(notes)
+
 	def prepare_graph_data(self):
 		self.assignbars(self.df[self.taskgroup])
 
 		# Using pandas.to_datetime() to convert pandas column to DateTime
-		self.df[self.startfield] = pd.to_datetime(self.df[self.startfield], format="%m/%d/%Y")
-		self.df[self.endfield] = pd.to_datetime(self.df[self.endfield], format="%m/%d/%Y")
+		self.df[self.startfield] = pd.to_datetime(self.df[self.startfield], format=self.date_fmt)
+		self.df[self.endfield] = pd.to_datetime(self.df[self.endfield], format=self.date_fmt)
+
+		# tasks with no completion are not started
+		self.df[self.completionfield] = pd.to_numeric(self.df[self.completionfield]).fillna(0)
 
 		# project start date
 		proj_start = self.df[self.startfield].min()
@@ -102,30 +91,12 @@ gantter().gantt_From_csv('sampledata.csv','a title','Task','Stream','Start_dt','
 		return legend_elements
 
 	def check_fields_exist(self):
-		missingfields = 0
-		if self.tasknamefield not in self.df:
-			print('No `' + self.tasknamefield + '` field in data')
-			missingfields += 1
-
-		if self.taskgroup not in self.df:
-			print('No `' + self.taskgroup + '` field in data')
-			missingfields += 1
-
-		if self.startfield not in self.df:
-			print('No `' + self.startfield + '` field in data')
-			missingfields += 1
-
-		if self.endfield not in self.df:
-			print('No `' + self.endfield + '` field in data')
-			missingfields += 1
-
-		if self.completionfield not in self.df:
-			print('No `' + self.completionfield + '` field in data')
-			missingfields += 1
-
-
-		if missingfields > 0:
-			sys.exit(0)
+		fields = (self.tasknamefield,self.taskgroup,self.startfield,self.endfield,self.completionfield)
+		missing = [field for field in fields if field not in self.df]
+		if missing:
+			raise ValueError('No `' + '`, `'.join(missing) + '` field in data')
+		if len(self.df) == 0:
+			raise ValueError('No tasks to chart')
 
 	def gantt_demo(self):
 		self.df = self.getdata_Demo()
@@ -139,28 +110,20 @@ gantter().gantt_From_csv('sampledata.csv','a title','Task','Stream','Start_dt','
 				, '02/02/2023' as endfield					-- field[4] = End Date
 				, 0.5 as completionfield						-- field[5] = Completion percent from 0.0 - 1.0
 	"""
-	def gantt_From_sqlcsv(self,csvfilename,qry):
-		self.schwiz.createload_sqlite_from_csv(csvfilename)
-		tablename = self.schwiz.lastcall_tablename
-		query = qry.replace(csvfilename,tablename)
+	def gantt_From_sqlcsv(self,csvfilename,qry,date_fmt='%m/%d/%Y'):
+		cols, rows = query_csv(self.schwiz,csvfilename,qry)
+		if len(cols) < 6:
+			raise ValueError('The query needs 6 columns: title, task, group, start date, end date and completion')
 
-		data = self.schwiz.dbthings.sqlite_db.query(query)
-		self.schwiz.dbthings.sqlite_db.execute('DROP TABLE ' + tablename)
-		
-		cols = []
-		for k in [i[0] for i in data.description]:
-			cols.append(k)
-
-		self.df = DataFrame(data)
-		self.df.columns = cols
-		Title = self.df['Title'].min()
-
-		self.graphit(Title,cols[1],cols[2],cols[3],cols[4],cols[5])
-
+		self.df = pd.DataFrame(rows,columns=cols)
+		self.date_fmt = date_fmt
+		title = rows[0][0] if rows else ''
+		self.graphit(title,cols[1],cols[2],cols[3],cols[4],cols[5])
 
 	def gantt_From_csv(self,csvfilename,graphtitle='',tasknamefield='',taskgroup='',startfield='',endfield='',completionfield='',date_fmt='%m/%d/%Y'):
 
 		self.df = self.getdata_fromcsvfile(csvfilename)
+		self.date_fmt = date_fmt
 
 		self.graphit(graphtitle,tasknamefield,taskgroup,startfield,endfield,completionfield)
 		
@@ -183,31 +146,31 @@ gantter().gantt_From_csv('sampledata.csv','a title','Task','Stream','Start_dt','
 
 		self.check_fields_exist()
 
-		#self.df = self.getdata_fromcsvfile('data.csv')
-		#self.df = self.getdata_Demo()
 		proj_start = self.prepare_graph_data()
 		##### PLOT #####
 		fig, (ax, ax1) = plt.subplots(2, figsize=(16,6), gridspec_kw={'height_ratios':[6, 1]})
 
 		# bars
-		ax.barh(self.df.Task, self.df.current_num, left=self.df.start_num, color=self.df.color)
-		ax.barh(self.df.Task, self.df.days_start_to_end, left=self.df.start_num, color=self.df.color, alpha=0.5)
+		ax.barh(range(len(self.df)), self.df.current_num, left=self.df.start_num, color=self.df.color)
+		ax.barh(range(len(self.df)), self.df.days_start_to_end, left=self.df.start_num, color=self.df.color, alpha=0.5)
 
-		for idx, row in self.df.iterrows():
-				ax.text(row.end_num+0.1, idx, f"{int(row[self.completionfield]*100)}%", va='center', alpha=0.8)
-				ax.text(row.start_num-0.1, idx, row.Task, va='center', ha='right', alpha=0.8)
+		for idx, (_, row) in enumerate(self.df.iterrows()):
+				ax.text(row.end_num+0.1, idx, f"{round(row[self.completionfield]*100)}%", va='center', alpha=0.8)
+				ax.text(row.start_num-0.1, idx, row[self.tasknamefield], va='center', ha='right', alpha=0.8)
 
 		# grid lines
 		ax.set_axisbelow(True)
 		ax.xaxis.grid(color='gray', linestyle='dashed', alpha=0.2, which='both')
 
-		# ticks
-		xticks = np.arange(0, self.df.end_num.max()+1, 3)
-		xticks_labels = pd.date_range(proj_start, end=self.df[self.endfield].max()).strftime("%m/%d")
-		xticks_minor = np.arange(0, self.df.end_num.max()+1, 1)
+		# ticks, further apart for long projects
+		last_day = max(self.df.end_num.max(), 1)
+		step = max(3, math.ceil(last_day / 30))
+		xticks = np.arange(0, last_day+1, step)
+		xticks_labels = pd.date_range(proj_start, periods=last_day+1).strftime("%m/%d")
+		xticks_minor = np.arange(0, last_day+1, 1)
 		ax.set_xticks(xticks)
 		ax.set_xticks(xticks_minor, minor=True)
-		ax.set_xticklabels(xticks_labels[::3])
+		ax.set_xticklabels(xticks_labels[::step])
 		ax.set_yticks([])
 
 		# ticks top
@@ -215,17 +178,18 @@ gantter().gantt_From_csv('sampledata.csv','a title','Task','Stream','Start_dt','
 		ax_top = ax.twiny()
 
 		# align x axis
-		ax.set_xlim(0, self.df.end_num.max())
-		ax_top.set_xlim(0, self.df.end_num.max())
+		ax.set_xlim(0, last_day)
+		ax_top.set_xlim(0, last_day)
 
 		# top ticks (markings)
-		xticks_top_minor = np.arange(0, self.df.end_num.max()+1, 7)
+		xticks_top_minor = np.arange(0, last_day+1, 7)
 		ax_top.set_xticks(xticks_top_minor, minor=True)
 		# top ticks (label)
-		xticks_top_major = np.arange(3.5, self.df.end_num.max()+1, 7)
+		xticks_top_major = np.arange(3.5, last_day+1, 7)
 		ax_top.set_xticks(xticks_top_major, minor=False)
 		# week labels
-		xticks_top_labels = [f"Week {i}"for i in np.arange(1, len(xticks_top_major)+1, 1)]
+		label_every = math.ceil(len(xticks_top_major) / 20) or 1
+		xticks_top_labels = [f"Week {i+1}" if i % label_every == 0 else '' for i in range(len(xticks_top_major))]
 		ax_top.set_xticklabels(xticks_top_labels, ha='center', minor=False)
 
 		# hide major tick (we only want the label)
@@ -259,14 +223,9 @@ gantter().gantt_From_csv('sampledata.csv','a title','Task','Stream','Start_dt','
 		plt.show()
 
 	def assignbars(self,df_col):
-		# assign colors
-		i = 0
-		for val in df_col.unique():
-			if i >= len(self.colorlist[i]):
-				i = 0
-			self.bars.append(val)
-			self.barcolors[val] = self.colorlist[i]
-			i += 1
+		# assign colors, starting again when there are more groups than colors
+		self.bars = list(df_col.unique())
+		self.barcolors = {val: self.colorlist[i % len(self.colorlist)] for i, val in enumerate(self.bars)}
 
 	def getdata_fromcsvfile(self,csvdatafile=''):
 		return pd.read_csv(csvdatafile)

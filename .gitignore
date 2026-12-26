@@ -1,3 +1,27 @@
+# Saved connections, passwords, logs and local databases
+.schemawiz_config*
+.connection
 .pwd
-src/postgresdave_package/.connection
-src/postgresdave_package/.schemawiz_config1
+.env
+.env.*
+.querylog
+*.log
+local_sqlite_db
+*.db
+
+# Data files
+*.csv
+!examples/*.csv
+*.tsv
+!examples/*.tsv
+
+# Python generated files
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Builds
+build/
+dist/
+*.egg-info/

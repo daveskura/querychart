@@ -1,30 +1,58 @@
 [build-system]
-requires = ["hatchling","schemawizard_package","matplotlib","pandas","numpy"]
-
+requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
 name = "querychart_package"
-version = "2.0.6"
-dependencies = [
-  'matplotlib',
-  'pandas',
-  'numpy',
-  'schemawizard_package >= 2.3.5'
-]
-authors = [
-  { name="Dave Skura", email="dskura@gmail.com" },
-]
-description = "A wrapper for simplified matplotlib usage"
+version = "2.1.0"
+description = "Turn SQL queries and csv files into line, bar, pie and Gantt charts."
 readme = "README.md"
 requires-python = ">=3.7"
-
+# The minimum versions are the first that work with numpy 2
+dependencies = [
+    "matplotlib >= 3.8.4; python_version >= '3.9'",
+    "matplotlib; python_version < '3.9'",
+    "pandas >= 2.2.2; python_version >= '3.9'",
+    "pandas; python_version < '3.9'",
+    "numpy",
+    "schemawizard_package >= 2.6.2",
+]
+authors = [
+    { name = "Dave Skura", email = "dskura@gmail.com" },
+]
+keywords = ["sql", "chart", "matplotlib", "csv", "gantt", "sqlite", "postgres", "mysql"]
 classifiers = [
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
+    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
     "Operating System :: OS Independent",
+    "Topic :: Scientific/Engineering :: Visualization",
 ]
 
 [project.urls]
-"Homepage" = "https://github.com/daveskura/querychart"
-"Author Linkedin" = "https://www.linkedin.com/in/2166883"
+Homepage = "https://github.com/daveskura/querychart"
+Changelog = "https://github.com/daveskura/querychart/blob/main/CHANGELOG.md"
+"Author LinkedIn" = "https://www.linkedin.com/in/daveskura"
+
+# Only ship the code: no sample data, databases or saved connection files.
+[tool.hatch.build.targets.wheel]
+only-include = [
+    "src/querychart_package/__init__.py",
+    "src/querychart_package/ganter.py",
+    "src/querychart_package/queries.py",
+    "src/querychart_package/querychart.py",
+]
+sources = ["src"]
+
+[tool.hatch.build.targets.sdist]
+only-include = [
+    "src/querychart_package/__init__.py",
+    "src/querychart_package/ganter.py",
+    "src/querychart_package/queries.py",
+    "src/querychart_package/querychart.py",
+    "tests/test_querychart.py",
+    "CHANGELOG.md",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore:FigureCanvasAgg is non-interactive"]
