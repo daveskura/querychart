@@ -173,6 +173,15 @@ def test_gantt_missing_columns():
 	with pytest.raises(ValueError,match='`Task`, `Department`'):
 		gantter().gantt_From_csv('gantt.csv')
 
+def test_blank_line_label():
+	charter().csv_querychart('sales.csv',"SELECT CASE WHEN product = 'food' THEN cal_dt END, sales_amt FROM sales.csv")
+	assert lines()['sales_amt'] == [10.99,15.99,20.99]
+
+def test_gantt_names_tasks_without_dates(folder):
+	(folder / 'gantt.csv').write_text(GANTT + 'late,IT,2022-03-02,,\n')
+	with pytest.raises(ValueError,match='end date: late'):
+		gantter().gantt_From_csv('gantt.csv','t','Job','Team','S','E','Done','%Y-%m-%d')
+
 def test_demos(monkeypatch):
 	querychart.main()
 	gantter().gantt_demo()

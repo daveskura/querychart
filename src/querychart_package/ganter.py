@@ -56,6 +56,10 @@ gantter().gantt_From_csv('sampledata.csv','a title','Task','Stream','Start_dt','
 		self.df[self.startfield] = pd.to_datetime(self.df[self.startfield], format=self.date_fmt)
 		self.df[self.endfield] = pd.to_datetime(self.df[self.endfield], format=self.date_fmt)
 
+		undated = self.df[self.startfield].isna() | self.df[self.endfield].isna()
+		if undated.any():
+			raise ValueError('These tasks need a start date and an end date: ' + ', '.join(self.df[self.tasknamefield][undated].astype(str)))
+
 		# tasks with no completion are not started
 		self.df[self.completionfield] = pd.to_numeric(self.df[self.completionfield]).fillna(0)
 

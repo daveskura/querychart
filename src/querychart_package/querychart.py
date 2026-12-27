@@ -241,6 +241,7 @@ class charter():
 
 	def draw_lines(self,title,xpoints,lines,xlabel,ylabel):
 		"""Draw one line for each (name, values) in lines."""
+		xpoints = ['' if point is None else point for point in xpoints] # a blank label
 		plt.figure()
 		plt.title(title)
 		plt.xlabel(xlabel)

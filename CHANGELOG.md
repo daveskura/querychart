@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A line chart with a blank label no longer stops with an error.
+- A Gantt chart with a missing date names the tasks that need one.
+
 ## 2.1.0
 
 ### Fixed
